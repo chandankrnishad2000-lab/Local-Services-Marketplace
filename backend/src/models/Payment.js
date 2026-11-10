@@ -10,6 +10,8 @@ const paymentSchema = new mongoose.Schema({
   method: { type: String, enum: ['card', 'upi', 'netbanking'], default: 'card' },
   stripeCheckoutSessionId: { type: String },
   stripePaymentIntentId: { type: String },
+  razorpayOrderId: { type: String },
+  razorpayPaymentId: { type: String },
   createdAt: { type: String, required: true }
 }, { timestamps: false, versionKey: false });
 

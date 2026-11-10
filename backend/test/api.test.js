@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const mongoose = require('mongoose');
 const User = require('../src/models/User');
+const Payment = require('../src/models/Payment');
 const { now } = require('../src/helpers/now');
 
 let mongod;
@@ -53,6 +54,8 @@ describe('Local Services API', () => {
     process.env.MONGODB_URI = mongod.getUri('local-services-test');
     process.env.SESSION_SECRET = 'test-secret';
     process.env.FRONTEND_ORIGIN = 'http://localhost:3000';
+    process.env.RAZORPAY_KEY_ID = 'rzp_test_api_key';
+    process.env.RAZORPAY_KEY_SECRET = 'razorpay-api-test-secret';
     await mongoose.connect(process.env.MONGODB_URI);
     app = require('../src/app');
   });
@@ -310,6 +313,38 @@ describe('Local Services API', () => {
 
       const invalid = await pro.patch(`/api/bookings/${bookingId}`).send({ status: 'CANCELLED' });
       assert.equal(invalid.status, 400);
+    });
+  });
+
+  describe('Razorpay', () => {
+    it('does not mark a booking paid with an invalid payment signature', async () => {
+      const { agent: pro } = await register('LOCAL_PRO');
+      const id = await createListing(pro);
+      const { agent: admin } = await createAdmin();
+      await admin.patch(`/api/listings/admin/${id}/status`).send({ status: 'ACTIVE' });
+      const { agent: customer } = await register('CUSTOMER');
+      const booking = await customer.post('/api/bookings').send({
+        listingId: id,
+        startAt: '2026-09-02T10:00:00',
+        endAt: '2026-09-02T11:00:00'
+      });
+      const bookingId = booking.body.bookingId;
+      await Payment.findOneAndUpdate(
+        { bookingId },
+        { razorpayOrderId: 'order_test_invalid_signature' }
+      );
+
+      const verification = await customer.post('/api/razorpay/verify').send({
+        bookingId,
+        razorpay_order_id: 'order_test_invalid_signature',
+        razorpay_payment_id: 'pay_test_invalid_signature',
+        razorpay_signature: '0'.repeat(64)
+      });
+      assert.equal(verification.status, 400);
+      assert.match(verification.body.error, /verification failed/i);
+
+      const detail = await customer.get(`/api/bookings/${bookingId}`);
+      assert.equal(detail.body.booking.paymentStatus, 'REQUIRES_PAYMENT');
     });
   });
 

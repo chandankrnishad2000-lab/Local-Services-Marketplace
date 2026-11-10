@@ -35,7 +35,11 @@ SESSION_SECRET=change-me-to-a-random-string
 FRONTEND_ORIGIN=http://localhost:3000
 APP_BASE_URL=http://localhost:3000
 BACKEND_BASE_URL=http://localhost:8000
+RAZORPAY_KEY_ID=rzp_test_your_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 ```
+
+Customer bookings open Razorpay Checkout after the booking form is submitted. The backend creates an INR order and verifies the payment signature and captured payment before marking the booking as paid. Keep the key secret only in `backend/.env`; never add it to frontend environment variables or commit it.
 
 ### Email OTP
 
@@ -72,10 +76,11 @@ issued with `SameSite=None; Secure` (required for cross-domain fetch).
 - `POST /api/reviews` - leave a review (completed bookings only)
 - `GET|POST /api/messages?threadId=...` - booking messages
 - `GET /api/reports` - admin reports
-- `POST /api/stripe/checkout` / `connect` / `webhook` - dummy Stripe
+- `POST /api/razorpay/orders` / `POST /api/razorpay/verify` - create checkout orders and verify captured payments
+- `POST /api/stripe/connect` - Stripe Connect provider onboarding
 
 ## Notes
 - Sessions are stored in MongoDB via `connect-mongo`.
 - Fetch from the frontend must use `credentials: "include"`.
-- All Stripe endpoints are **dummy**.
+- Customer booking checkout requires `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`; Stripe Connect is a separate optional integration.
 - Email OTP requires the SMTP settings above.

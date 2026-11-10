@@ -2,11 +2,12 @@
 
 import type { FormEvent } from "react";
 import { useState } from "react";
+import Link from "next/link";
 import Button from "@/components/Button";
-import PaymentMethodSelect, { type PaymentMethod } from "@/components/PaymentMethodSelect";
 import { formatMoney } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { payForBooking } from "@/lib/razorpay";
 
 const tipOptions = [0, 500, 1000, 2000];
 
@@ -21,7 +22,8 @@ export default function BookingForm({
 }) {
   const [status, setStatus] = useState<string | null>(null);
   const [tipCents, setTipCents] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
+  const [bookingId, setBookingId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { user, isAuthenticated } = useAuth();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -41,30 +43,31 @@ export default function BookingForm({
     const form = new FormData(event.currentTarget);
     const payload = Object.fromEntries(form.entries());
 
-    const res = await apiFetch("/api/bookings", {
-      method: "POST",
-      body: JSON.stringify({ ...payload, listingId, tipCents })
-    });
+    setIsSubmitting(true);
+    try {
+      const res = await apiFetch("/api/bookings", {
+        method: "POST",
+        body: JSON.stringify({ ...payload, listingId, tipCents })
+      });
 
-    const data = await res.json();
-    if (!res.ok) {
-      setStatus(data.error ?? "Booking failed. Please try again.");
-      return;
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error ?? "Booking failed. Please try again.");
+      }
+
+      setBookingId(data.bookingId);
+      const paid = await payForBooking(data.bookingId);
+      if (paid) {
+        window.location.href = `/bookings/${data.bookingId}`;
+        return;
+      }
+
+      setStatus("Your booking was saved, but payment was not completed. You can finish payment from your booking.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not complete booking payment.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const checkout = await apiFetch("/api/stripe/checkout", {
-      method: "POST",
-      body: JSON.stringify({ bookingId: data.bookingId, paymentMethod })
-    });
-
-    const checkoutData = await checkout.json();
-    if (checkout.ok && checkoutData.url) {
-      window.location.href = checkoutData.url;
-      return;
-    }
-
-    setStatus("Booking created. Redirecting to your booking...");
-    window.location.href = `/bookings/${data.bookingId}`;
   }
 
   return (
@@ -95,7 +98,7 @@ export default function BookingForm({
           ))}
         </select>
       </label>
-      <PaymentMethodSelect value={paymentMethod} onChange={setPaymentMethod} />
+      <p className="muted">Pay securely with card, UPI, or netbanking in Razorpay Checkout.</p>
       <div className="card" style={{ background: "#f9fbfd" }}>
         <p className="muted">Estimated total</p>
         <h3>{formatMoney(priceCents + tipCents, currency)}</h3>
@@ -106,7 +109,14 @@ export default function BookingForm({
           Log in to book
         </a>
       ) : null}
-      <Button type="submit">Request booking</Button>
+      {bookingId ? (
+        <Link className="button ghost" href={`/bookings/${bookingId}`}>
+          View booking and retry payment
+        </Link>
+      ) : null}
+      <Button type="submit" disabled={isSubmitting}>
+        {isSubmitting ? "Opening secure checkout..." : "Request booking and pay"}
+      </Button>
     </form>
   );
 }

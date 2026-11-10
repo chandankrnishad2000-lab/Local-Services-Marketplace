@@ -7,7 +7,8 @@ import type { FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
 import { formatMoney } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
-import PaymentMethodSelect, { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/components/PaymentMethodSelect";
+import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/components/PaymentMethodSelect";
+import { payForBooking } from "@/lib/razorpay";
 
 type BookingDetail = {
   id: string;
@@ -59,7 +60,6 @@ function BookingDetailInner({ id }: { id: string }) {
   const [myReview, setMyReview] = useState<Review | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
 
   useEffect(() => {
     let active = true;
@@ -121,24 +121,15 @@ function BookingDetailInner({ id }: { id: string }) {
     setError(null);
     setMessage(null);
     try {
-      const res = await apiFetch("/api/stripe/checkout", {
-        method: "POST",
-        body: JSON.stringify({ bookingId: id, paymentMethod })
-      });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
-        return;
-      }
-      if (res.ok) {
-        const paidWith = PAYMENT_METHOD_LABELS[(data.paymentMethod ?? paymentMethod) as PaymentMethod] ?? "selected method";
-        setMessage(`Payment received via ${paidWith}.`);
-        setBooking((prev) => (prev ? { ...prev, paymentStatus: "PAID", paymentMethod: data.paymentMethod ?? paymentMethod } : prev));
+      const paid = await payForBooking(id);
+      if (paid) {
+        setMessage("Payment received via Razorpay.");
+        setBooking((prev) => (prev ? { ...prev, paymentStatus: "PAID" } : prev));
       } else {
-        setError(data.error ?? "Checkout failed.");
+        setMessage("Payment was not completed. You can try again when ready.");
       }
-    } catch {
-      setError("Checkout failed. Backend not reachable.");
+    } catch (paymentError) {
+      setError(paymentError instanceof Error ? paymentError.message : "Razorpay checkout failed.");
     } finally {
       setActionLoading(false);
     }
@@ -238,11 +229,7 @@ function BookingDetailInner({ id }: { id: string }) {
 
         {showPay && (
           <div style={{ marginTop: 20 }}>
-            <PaymentMethodSelect
-              value={paymentMethod}
-              onChange={setPaymentMethod}
-              disabled={actionLoading}
-            />
+            <p className="muted">Choose card, UPI, or netbanking securely in Razorpay Checkout.</p>
           </div>
         )}
 
@@ -250,7 +237,7 @@ function BookingDetailInner({ id }: { id: string }) {
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
             {showPay && (
               <button className="button primary" disabled={actionLoading} onClick={payNow}>
-                {actionLoading ? "Processing..." : `Pay with ${PAYMENT_METHOD_LABELS[paymentMethod]} · ${formatMoney(booking.total_cents + booking.tip_cents, booking.listingCurrency)}`}
+                {actionLoading ? "Processing..." : `Pay with Razorpay · ${formatMoney(booking.total_cents + booking.tip_cents, booking.listingCurrency)}`}
               </button>
             )}
             {showConfirm && (

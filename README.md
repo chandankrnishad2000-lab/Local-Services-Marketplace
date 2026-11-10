@@ -8,7 +8,7 @@ Full-stack marketplace where customers book local services and providers manage 
 - Listing moderation: new listings start `PENDING` and are approved by an admin
 - Secure email OTP login (SMTP configurable)
 - Google/Apple OAuth (configurable)
-- Real Stripe Checkout when `STRIPE_SECRET_KEY` is set (dummy fallback otherwise), with card, UPI, and netbanking payment options
+- Razorpay Checkout for customer bookings, with payment signatures verified by the backend
 - Stripe Connect onboarding for provider payouts
 - Tips and platform fee support
 - Reviews, reports, and messaging
@@ -27,6 +27,7 @@ Full-stack marketplace where customers book local services and providers manage 
 2. Backend:
    - `cd backend`
    - `cp .env.example .env`
+   - Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `backend/.env` to enable customer checkout
    - `npm install`
    - `npm run seed` (creates admin user + sample listings)
    - `npm start` (serves http://localhost:8000)
@@ -71,7 +72,8 @@ This project deploys as two Railway services from the same repo. Each service us
    - `BACKEND_BASE_URL=https://<your-backend-domain>`
    - `NODE_ENV=production` (sets `SameSite=None; Secure` cookies)
    - For email OTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, and `OTP_SECRET`
-   - Optional: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (leave empty to keep dummy checkout)
+   - Optional: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` for Stripe Connect and legacy Stripe endpoints
+   - For customer checkout: `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` (keep the secret on the backend only)
 
 ### 2) Frontend service (Next.js)
 - **Root directory:** `/`
@@ -86,6 +88,7 @@ Use the Railway MongoDB plugin or MongoDB Atlas, then point the backend's `MONGO
 After deploy, update both services with the final Railway URLs.
 
 ## Notes
-- Stripe checkout, Connect, and webhooks are fully implemented. Customers can pay by card, UPI, or netbanking; UPI and netbanking require INR payments and must be enabled in your Stripe account. Without `STRIPE_SECRET_KEY` the API falls back to a dummy checkout that marks payments as PAID instantly.
+- Customer booking payments use Razorpay Checkout and are marked paid only after the backend verifies the signature and confirms the payment is captured. Razorpay keys are required for checkout.
+- Stripe Connect remains available for provider payout onboarding; it is separate from customer booking payments.
 - Email OTP requires the SMTP settings in `backend/.env.example`; codes are not exposed by the API.
 - New listings are created as `PENDING` and only appear publicly after an admin approves them.
