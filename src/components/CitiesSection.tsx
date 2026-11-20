@@ -14,7 +14,14 @@ export default function CitiesSection() {
     { name: "Ahmedabad", state: "Gujarat", services: "890+", icon: "🏗️" },
     { name: "Jaipur", state: "Rajasthan", services: "620+", icon: "🏰" },
     { name: "Jalandhar", state: "Punjab", services: "430+", icon: "🏏" },
-    { name: "Amritsar", state: "Punjab", services: "520+", icon: "🛕" }
+    { name: "Amritsar", state: "Punjab", services: "520+", icon: "🛕" },
+    { name: "Chandigarh", state: "Chandigarh", services: "1,120+", icon: "🌳" },
+    { name: "Mohali", state: "Punjab", services: "610+", icon: "🏟️" },
+    { name: "Ludhiana", state: "Punjab", services: "780+", icon: "🏭" },
+    { name: "Gurgaon", state: "Haryana", services: "1,340+", icon: "🏢" },
+    { name: "Noida", state: "Uttar Pradesh", services: "1,180+", icon: "🚇" },
+    { name: "Indore", state: "Madhya Pradesh", services: "840+", icon: "🍴" },
+    { name: "Lucknow", state: "Uttar Pradesh", services: "960+", icon: "🎭" }
   ];
 
   return (
